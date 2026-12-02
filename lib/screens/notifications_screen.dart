@@ -8,10 +8,11 @@ import '../theme/spacing.dart';
 import '../theme/typography.dart';
 import '../widgets/widgets.dart';
 
-/// "Rewards & updates" — the general notifications inbox (top-up codes,
-/// store discounts, referral rewards, and system messages).
+/// Updates inbox — health center messages + rewards.
 class NotificationsScreen extends ConsumerStatefulWidget {
-  const NotificationsScreen({super.key});
+  final String? initialTab; // all | facility | rewards
+
+  const NotificationsScreen({super.key, this.initialTab});
 
   @override
   ConsumerState<NotificationsScreen> createState() =>
@@ -19,9 +20,15 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  late String _tab;
+
   @override
   void initState() {
     super.initState();
+    _tab = switch (widget.initialTab) {
+      'facility' || 'rewards' => widget.initialTab!,
+      _ => 'all',
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(notificationsProvider.notifier).load();
     });
@@ -35,7 +42,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       backgroundColor: context.appCanvas,
       appBar: MomAppBar(
-        pageTitle: 'Rewards & updates',
+        pageTitle: 'Updates',
         actions: [
           if (hasUnread)
             TextButton(
@@ -45,8 +52,52 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ),
         ],
       ),
-      body: _buildBody(state),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.spaceMD,
+              AppSpacing.spaceSM,
+              AppSpacing.spaceMD,
+              0,
+            ),
+            child: Wrap(
+              spacing: AppSpacing.spaceSM,
+              runSpacing: AppSpacing.spaceSM,
+              children: [
+                _FilterChip(
+                  label: 'All',
+                  selected: _tab == 'all',
+                  onTap: () => setState(() => _tab = 'all'),
+                ),
+                _FilterChip(
+                  label: 'Health center',
+                  selected: _tab == 'facility',
+                  badge: state.facilityUnread,
+                  onTap: () => setState(() => _tab = 'facility'),
+                ),
+                _FilterChip(
+                  label: 'Rewards',
+                  selected: _tab == 'rewards',
+                  onTap: () => setState(() => _tab = 'rewards'),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _buildBody(state)),
+        ],
+      ),
     );
+  }
+
+  List<UserNotification> _filtered(NotificationsState state) {
+    if (_tab == 'facility') {
+      return state.items.where(isFacilityNotification).toList();
+    }
+    if (_tab == 'rewards') {
+      return state.items.where(isRewardNotification).toList();
+    }
+    return state.items;
   }
 
   Widget _buildBody(NotificationsState state) {
@@ -59,12 +110,30 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         onRetry: () => ref.read(notificationsProvider.notifier).load(),
       );
     }
-    if (state.items.isEmpty) {
-      return const EmptyState(
-        icon: Icons.card_giftcard_outlined,
-        title: 'No rewards or updates yet',
-        description:
-            'When you earn a reward or we have news for you, it shows up here.',
+
+    final items = _filtered(state);
+    if (items.isEmpty) {
+      final empty = switch (_tab) {
+        'facility' => (
+            'No health center messages yet',
+            'When your clinic sends an update, it shows up here.',
+            Icons.local_hospital_outlined,
+          ),
+        'rewards' => (
+            'No rewards yet',
+            'Airtime, discounts, and referral rewards show up here.',
+            Icons.card_giftcard_outlined,
+          ),
+        _ => (
+            'No updates yet',
+            'Health center messages and rewards will show up here.',
+            Icons.mail_outline_rounded,
+          ),
+      };
+      return EmptyState(
+        icon: empty.$3,
+        title: empty.$1,
+        description: empty.$2,
       );
     }
 
@@ -72,10 +141,81 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       onRefresh: () => ref.read(notificationsProvider.notifier).load(),
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.spaceMD),
-        itemCount: state.items.length,
+        itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.spaceSM),
         itemBuilder: (context, index) =>
-            _NotificationTile(notification: state.items[index]),
+            _NotificationTile(notification: items[index]),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final int badge;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? context.appPrimary.withValues(alpha: 0.12)
+          : context.appSurface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected
+                  ? context.appPrimary
+                  : context.appInkSubtle.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppTypography.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: selected ? context.appInk : context.appInkSubtle,
+                ),
+              ),
+              if (badge > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 18),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: context.appPrimary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badge > 99 ? '99+' : '$badge',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.caption.copyWith(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -87,7 +227,15 @@ class _NotificationTile extends ConsumerWidget {
   const _NotificationTile({required this.notification});
 
   IconData get _icon {
-    if (notification.type == 'referral_reward') return Icons.card_giftcard_rounded;
+    if (notification.type == 'facility_announcement') {
+      return Icons.local_hospital_rounded;
+    }
+    if (notification.type == 'facility_direct') {
+      return Icons.chat_bubble_rounded;
+    }
+    if (notification.type == 'referral_reward') {
+      return Icons.card_giftcard_rounded;
+    }
     switch (notification.rewardKind) {
       case 'topup_code':
         return Icons.phone_android_rounded;
@@ -98,6 +246,15 @@ class _NotificationTile extends ConsumerWidget {
             ? Icons.card_giftcard_rounded
             : Icons.notifications_rounded;
     }
+  }
+
+  String? get _facilityCaption {
+    if (!isFacilityNotification(notification)) return null;
+    final name = notification.payload['facility_name']?.toString().trim();
+    final kind =
+        notification.type == 'facility_direct' ? 'Direct message' : 'Broadcast';
+    if (name != null && name.isNotEmpty) return '$kind · $name';
+    return '$kind · Your health center';
   }
 
   @override
@@ -126,6 +283,12 @@ class _NotificationTile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_facilityCaption != null)
+                  Text(
+                    _facilityCaption!,
+                    style: AppTypography.caption
+                        .copyWith(color: context.appInkSubtle),
+                  ),
                 Text(notification.title, style: AppTypography.bodyTextMedium),
                 const SizedBox(height: 4),
                 Text(

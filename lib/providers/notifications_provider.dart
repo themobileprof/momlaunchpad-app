@@ -3,18 +3,26 @@ import '../models/user_notification.dart';
 import '../services/api_service.dart';
 import 'service_providers.dart';
 
-/// State for the "Rewards & updates" inbox.
+bool isFacilityNotification(UserNotification n) =>
+    n.type == 'facility_announcement' || n.type == 'facility_direct';
+
+bool isRewardNotification(UserNotification n) =>
+    n.type == 'reward' || n.type == 'referral_reward';
+
+/// State for the Updates inbox (health center + rewards).
 class NotificationsState {
   final List<UserNotification> items;
   final bool isLoading;
   final String? error;
   final int unread;
+  final int facilityUnread;
 
   const NotificationsState({
     this.items = const [],
     this.isLoading = false,
     this.error,
     this.unread = 0,
+    this.facilityUnread = 0,
   });
 
   NotificationsState copyWith({
@@ -23,12 +31,14 @@ class NotificationsState {
     String? error,
     bool clearError = false,
     int? unread,
+    int? facilityUnread,
   }) {
     return NotificationsState(
       items: items ?? this.items,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
       unread: unread ?? this.unread,
+      facilityUnread: facilityUnread ?? this.facilityUnread,
     );
   }
 }
@@ -50,6 +60,8 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       state = state.copyWith(
         items: items,
         unread: items.where((n) => n.isUnread).length,
+        facilityUnread:
+            items.where((n) => n.isUnread && isFacilityNotification(n)).length,
         isLoading: false,
       );
     } on ApiException catch (e) {
@@ -60,8 +72,11 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   /// Lightweight unread refresh for the badge (best-effort, never throws).
   Future<void> refreshUnread() async {
     try {
-      final count = await _api.getUnreadNotificationCount();
-      state = state.copyWith(unread: count);
+      final counts = await _api.getUnreadNotificationCount();
+      state = state.copyWith(
+        unread: counts.unread,
+        facilityUnread: counts.facilityUnread,
+      );
     } catch (_) {
       // badge is best-effort
     }
@@ -75,6 +90,8 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     state = state.copyWith(
       items: updated,
       unread: updated.where((n) => n.isUnread).length,
+      facilityUnread:
+          updated.where((n) => n.isUnread && isFacilityNotification(n)).length,
     );
     try {
       await _api.markNotificationRead(id);
@@ -88,7 +105,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     final updated = [
       for (final n in state.items) n.isUnread ? n.copyWith(readAt: now) : n,
     ];
-    state = state.copyWith(items: updated, unread: 0);
+    state = state.copyWith(items: updated, unread: 0, facilityUnread: 0);
     try {
       await _api.markAllNotificationsRead();
     } catch (_) {

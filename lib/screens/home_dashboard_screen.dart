@@ -12,11 +12,13 @@ import '../providers/home_navigation_provider.dart';
 import '../providers/symptom_provider.dart';
 import '../providers/welcome_provider.dart';
 import '../providers/home_community_preview_provider.dart';
+import '../providers/notifications_provider.dart';
 import '../providers/service_providers.dart';
 import '../theme/colors.dart';
 import '../theme/spacing.dart';
 import '../theme/typography.dart';
 import '../widgets/widgets.dart';
+import '../widgets/facility_inbox_banner.dart';
 import '../widgets/ongoing_symptom_prompt.dart';
 import '../widgets/home_community_highlight.dart';
 import '../widgets/visit_check_in_prompt.dart';
@@ -42,6 +44,8 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(welcomeProvider.notifier).ensureFreshForHome();
       ref.read(homeCommunityPreviewProvider.notifier).load();
+      ref.read(notificationsProvider.notifier).refreshUnread();
+      ref.read(pushNotificationServiceProvider).registerToken();
       ref.read(apiServiceProvider).trackUsage('home_view');
     });
   }
@@ -69,7 +73,10 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
           ref.invalidate(recentSymptomsProvider);
           ref.invalidate(symptomStatsProvider);
           ref.invalidate(myCommunityBadgesProvider);
-          await ref.read(homeCommunityPreviewProvider.notifier).load();
+          await Future.wait([
+            ref.read(homeCommunityPreviewProvider.notifier).load(),
+            ref.read(notificationsProvider.notifier).refreshUnread(),
+          ]);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -114,6 +121,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: FacilityInboxBanner()),
             if (isTtc)
               SliverToBoxAdapter(
                 child: Padding(

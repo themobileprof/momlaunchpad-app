@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../services/api_service.dart';
+import '../services/push_notification_service.dart';
 import '../services/reminder_notification_service.dart';
 import '../services/storage_service.dart';
 import '../services/websocket_service.dart';
@@ -51,4 +52,9 @@ final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
 final reminderNotificationServiceProvider =
     Provider<ReminderNotificationService>((ref) {
   return ReminderNotificationService();
+});
+
+/// FCM registration + foreground facility alerts.
+final pushNotificationServiceProvider = Provider<PushNotificationService>((ref) {
+  return PushNotificationService(ref.watch(apiServiceProvider));
 });

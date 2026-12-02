@@ -65,9 +65,9 @@ class MoreMenuSheet extends ConsumerWidget {
               Text('More', style: AppTypography.headingMedium),
               const SizedBox(height: AppSpacing.spaceSM),
               _MoreMenuItem(
-                icon: Icons.card_giftcard_outlined,
-                title: 'Rewards & updates',
-                subtitle: 'Top-up codes, discounts, and news',
+                icon: Icons.mail_outline_rounded,
+                title: 'Updates',
+                subtitle: 'Health center messages and rewards',
                 badgeCount: unread,
                 onTap: () => _open(context, const NotificationsScreen()),
               ),

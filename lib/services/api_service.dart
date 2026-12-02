@@ -1403,7 +1403,7 @@ class ApiService {
   }
 
   /// Count of unread general notifications (for the More-menu badge).
-  Future<int> getUnreadNotificationCount() async {
+  Future<({int unread, int facilityUnread})> getUnreadNotificationCount() async {
     final response = await _http.get(
       Uri.parse('$baseUrl/api/notifications/unread-count'),
       headers: await _getHeaders(),
@@ -1415,7 +1415,41 @@ class ApiService {
       );
     }
     final body = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-    return (body['unread'] as num?)?.toInt() ?? 0;
+    return (
+      unread: (body['unread'] as num?)?.toInt() ?? 0,
+      facilityUnread: (body['facility_unread'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> registerPushToken({
+    required String token,
+    String platform = 'android',
+  }) async {
+    final response = await _http.post(
+      Uri.parse('$baseUrl/api/devices/push-token'),
+      headers: await _getHeaders(),
+      body: jsonEncode({'token': token, 'platform': platform}),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: _errorMessageFromBody(response, 'Failed to register push token'),
+      );
+    }
+  }
+
+  Future<void> unregisterPushToken({required String token}) async {
+    final response = await _http.delete(
+      Uri.parse('$baseUrl/api/devices/push-token'),
+      headers: await _getHeaders(),
+      body: jsonEncode({'token': token}),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: _errorMessageFromBody(response, 'Failed to unregister push token'),
+      );
+    }
   }
 
   Future<void> markNotificationRead(String id) async {

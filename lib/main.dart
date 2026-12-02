@@ -28,6 +28,11 @@ void main() async {
   } catch (e) {
     debugPrint('Reminder notifications init failed: $e');
   }
+  try {
+    await container.read(pushNotificationServiceProvider).initialize();
+  } catch (e) {
+    debugPrint('Push notifications init failed: $e');
+  }
   container.dispose();
 
   runApp(
@@ -79,9 +84,14 @@ class _MomLaunchpadAppState extends ConsumerState<MomLaunchpadApp>
 
     ref.listen(authProvider, (previous, next) {
       if (previous?.isLoggedIn == true && !next.isLoggedIn) {
+        ref.read(pushNotificationServiceProvider).unregisterToken();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
         });
+      }
+      if (previous?.isLoggedIn != true && next.isLoggedIn) {
+        ref.read(pushNotificationServiceProvider).registerToken();
+        ref.read(notificationsProvider.notifier).refreshUnread();
       }
     });
 
