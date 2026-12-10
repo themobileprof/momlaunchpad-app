@@ -1888,6 +1888,52 @@ class ApiService {
     );
   }
 
+  Future<FacilitySettings> getFacilitySettings(String facilityId) async {
+    final response = await _http.get(
+      Uri.parse(
+        '$baseUrl/api/community/facility-admin/facilities/$facilityId/settings',
+      ),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return FacilitySettings.fromJson(
+        Map<String, dynamic>.from(decoded['settings'] as Map),
+      );
+    }
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: _errorMessageFromBody(response, 'Failed to load settings'),
+    );
+  }
+
+  Future<FacilitySettings> updateFacilitySettings({
+    required String facilityId,
+    required List<String> ancClinicDays,
+    String? ancClinicNotes,
+  }) async {
+    final response = await _http.patch(
+      Uri.parse(
+        '$baseUrl/api/community/facility-admin/facilities/$facilityId/settings',
+      ),
+      headers: await _getHeaders(),
+      body: jsonEncode({
+        'anc_clinic_days': ancClinicDays,
+        if (ancClinicNotes != null) 'anc_clinic_notes': ancClinicNotes,
+      }),
+    );
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return FacilitySettings.fromJson(
+        Map<String, dynamic>.from(decoded['settings'] as Map),
+      );
+    }
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: _errorMessageFromBody(response, 'Failed to save settings'),
+    );
+  }
+
   Future<FacilityAnnouncement> createFacilityAnnouncement({
     required String facilityId,
     required String title,

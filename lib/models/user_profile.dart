@@ -28,6 +28,8 @@ class UserProfile {
   final bool facilityAnnouncementsOptIn;
   final String? healthcareFacilityId;
   final String? healthcareFacilityName;
+  final List<String> ancClinicDays;
+  final String? ancClinicNotes;
   final bool communityOnboardingCompleted;
   final List<String> communityInterests;
   final String referralCode;
@@ -61,6 +63,8 @@ class UserProfile {
     this.facilityAnnouncementsOptIn = true,
     this.healthcareFacilityId,
     this.healthcareFacilityName,
+    this.ancClinicDays = const [],
+    this.ancClinicNotes,
     this.communityOnboardingCompleted = false,
     this.communityInterests = const [],
     this.referralCode = '',
@@ -97,6 +101,10 @@ class UserProfile {
           json['facility_announcements_opt_in'] as bool? ?? true,
       healthcareFacilityId: json['healthcare_facility_id']?.toString(),
       healthcareFacilityName: json['healthcare_facility_name']?.toString(),
+      ancClinicDays: (json['anc_clinic_days'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      ancClinicNotes: json['anc_clinic_notes']?.toString(),
       communityOnboardingCompleted:
           json['community_onboarding_completed'] as bool? ?? false,
       communityInterests: (json['community_interests'] as List<dynamic>? ?? [])
@@ -170,6 +178,8 @@ class UserProfile {
     bool? facilityAnnouncementsOptIn,
     String? healthcareFacilityId,
     String? healthcareFacilityName,
+    List<String>? ancClinicDays,
+    String? ancClinicNotes,
     bool? communityOnboardingCompleted,
     List<String>? communityInterests,
     String? referralCode,
@@ -205,6 +215,8 @@ class UserProfile {
       healthcareFacilityId: healthcareFacilityId ?? this.healthcareFacilityId,
       healthcareFacilityName:
           healthcareFacilityName ?? this.healthcareFacilityName,
+      ancClinicDays: ancClinicDays ?? this.ancClinicDays,
+      ancClinicNotes: ancClinicNotes ?? this.ancClinicNotes,
       communityOnboardingCompleted:
           communityOnboardingCompleted ?? this.communityOnboardingCompleted,
       communityInterests: communityInterests ?? this.communityInterests,

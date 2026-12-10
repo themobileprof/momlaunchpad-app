@@ -17,7 +17,15 @@ enum _DashTab { overview, members, broadcast, team }
 
 /// Health-center admin: verification request → multi-admin dashboard.
 class FacilityAdminScreen extends ConsumerStatefulWidget {
-  const FacilityAdminScreen({super.key});
+  /// Optional deep-link targets: overview | members | broadcast | team
+  final String? initialTab;
+  final String? initialFacilityId;
+
+  const FacilityAdminScreen({
+    super.key,
+    this.initialTab,
+    this.initialFacilityId,
+  });
 
   @override
   ConsumerState<FacilityAdminScreen> createState() =>
@@ -32,6 +40,8 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
   int _memberTotal = 0;
   List<FacilityAnnouncement> _announcements = [];
   List<FacilityAdminPeer> _admins = [];
+  List<String> _ancDays = [];
+  final _ancNotesController = TextEditingController();
   _DashTab _tab = _DashTab.overview;
   String _memberQuery = '';
 
@@ -51,6 +61,16 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
   @override
   void initState() {
     super.initState();
+    _tab = switch (widget.initialTab) {
+      'members' => _DashTab.members,
+      'broadcast' => _DashTab.broadcast,
+      'team' => _DashTab.team,
+      _ => _DashTab.overview,
+    };
+    final facilityId = widget.initialFacilityId?.trim() ?? '';
+    if (facilityId.isNotEmpty) {
+      _selectedFacilityId = facilityId;
+    }
     Future.microtask(_loadClaims);
   }
 
@@ -62,6 +82,7 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
     _announceTitleController.dispose();
     _announceBodyController.dispose();
     _memberSearchController.dispose();
+    _ancNotesController.dispose();
     super.dispose();
   }
 
@@ -103,12 +124,15 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
       final members = await api.listFacilityMembers(facilityId);
       final anns = await api.listFacilityAnnouncements(facilityId);
       final admins = await api.listFacilityAdmins(facilityId);
+      final settings = await api.getFacilitySettings(facilityId);
       if (!mounted) return;
       setState(() {
         _members = members.members;
         _memberTotal = members.total;
         _announcements = anns;
         _admins = admins;
+        _ancDays = List<String>.from(settings.ancClinicDays);
+        _ancNotesController.text = settings.ancClinicNotes;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -160,6 +184,48 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _saveAncSchedule() async {
+    if (_selectedFacilityId.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _message = null;
+    });
+    try {
+      final settings = await ref.read(apiServiceProvider).updateFacilitySettings(
+            facilityId: _selectedFacilityId,
+            ancClinicDays: _ancDays,
+            ancClinicNotes: _ancNotesController.text.trim(),
+          );
+      if (!mounted) return;
+      setState(() {
+        _ancDays = List<String>.from(settings.ancClinicDays);
+        _ancNotesController.text = settings.ancClinicNotes;
+        _message = settings.ancClinicDays.isEmpty
+            ? 'ANC days cleared.'
+            : 'ANC days saved.';
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not save ANC days');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toggleAncDay(String day) {
+    setState(() {
+      if (_ancDays.contains(day)) {
+        _ancDays = _ancDays.where((d) => d != day).toList();
+      } else {
+        _ancDays = [..._ancDays, day];
+      }
+    });
   }
 
   Future<void> _sendAnnouncement() async {
@@ -659,6 +725,49 @@ class _FacilityAdminScreenState extends ConsumerState<FacilityAdminScreen> {
                 'Admin team',
                 '${_admins.length} approved admin${_admins.length == 1 ? '' : 's'}',
                 () => setState(() => _tab = _DashTab.team),
+              ),
+              const SizedBox(height: AppSpacing.spaceMD),
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.spaceMD),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('ANC clinic days', style: AppTypography.headingSmall),
+                    const SizedBox(height: AppSpacing.spaceSM),
+                    Text(
+                      'Tell MomLaunchpad which days your center runs antenatal clinic. Moms linked here can see this, and chat can use it when they ask about ANC days.',
+                      style: AppTypography.caption
+                          .copyWith(color: context.appInkSubtle),
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMD),
+                    Wrap(
+                      spacing: AppSpacing.spaceSM,
+                      runSpacing: AppSpacing.spaceSM,
+                      children: [
+                        for (final day in ancClinicDayOptions)
+                          FilterChip(
+                            label: Text(day.label),
+                            selected: _ancDays.contains(day.key),
+                            onSelected: (_) => _toggleAncDay(day.key),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMD),
+                    AppTextField(
+                      controller: _ancNotesController,
+                      label: 'Optional note',
+                      hint: 'e.g. Morning clinic 8am–12pm',
+                      maxLines: 2,
+                      maxLength: 500,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSM),
+                    GradientButton(
+                      label: _busy ? 'Saving…' : 'Save ANC days',
+                      isLoading: _busy,
+                      onPressed: _busy ? null : _saveAncSchedule,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.spaceMD),
               Text('Recent broadcasts', style: AppTypography.headingSmall),

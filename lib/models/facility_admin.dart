@@ -188,6 +188,42 @@ class FacilityMembersPage {
   });
 }
 
+/// Canonical weekday keys for facility ANC schedules.
+const ancClinicDayOptions = <({String key, String label})>[
+  (key: 'monday', label: 'Mon'),
+  (key: 'tuesday', label: 'Tue'),
+  (key: 'wednesday', label: 'Wed'),
+  (key: 'thursday', label: 'Thu'),
+  (key: 'friday', label: 'Fri'),
+  (key: 'saturday', label: 'Sat'),
+  (key: 'sunday', label: 'Sun'),
+];
+
+class FacilitySettings {
+  final String id;
+  final String name;
+  final List<String> ancClinicDays;
+  final String ancClinicNotes;
+
+  const FacilitySettings({
+    required this.id,
+    required this.name,
+    required this.ancClinicDays,
+    required this.ancClinicNotes,
+  });
+
+  factory FacilitySettings.fromJson(Map<String, dynamic> json) {
+    return FacilitySettings(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      ancClinicDays: (json['anc_clinic_days'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      ancClinicNotes: json['anc_clinic_notes'] as String? ?? '',
+    );
+  }
+}
+
 DateTime? _asDate(dynamic value) {
   if (value is String && value.isNotEmpty) {
     return DateTime.tryParse(value);

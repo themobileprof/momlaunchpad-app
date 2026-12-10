@@ -797,6 +797,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                         ),
+                        if (profile != null &&
+                            profile.ancClinicDays.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.spaceMD),
+                          Text(
+                            'ANC days: ${profile.ancClinicDays.map((d) => d.isEmpty ? d : '${d[0].toUpperCase()}${d.length > 2 ? d.substring(1, 3) : d.substring(1)}').join(', ')}'
+                            '${profile.ancClinicNotes != null && profile.ancClinicNotes!.trim().isNotEmpty ? ' — ${profile.ancClinicNotes}' : ''}',
+                            style: AppTypography.bodyText,
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.spaceMD),
                         SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
