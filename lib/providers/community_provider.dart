@@ -22,7 +22,7 @@ class CommunityState {
     this.interestGroups = const [],
     this.countries = const [],
     this.badgeCatalog = const CommunityBadgeCatalog({}),
-    this.filter = CommunityFeedFilter.forYou,
+    this.filter = CommunityFeedFilter.nearby,
     this.posts = const [],
     this.nextCursor,
     this.isLoading = false,

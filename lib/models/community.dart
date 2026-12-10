@@ -1,7 +1,8 @@
 /// Community feed filter tabs.
+/// Nearby is first: same health center / city / state — the local circle default.
 enum CommunityFeedFilter {
-  forYou('for_you', 'For You'),
   nearby('nearby', 'Nearby'),
+  forYou('for_you', 'For You'),
   events('events', 'Events'),
   myPosts('my_posts', 'My Posts');
 
